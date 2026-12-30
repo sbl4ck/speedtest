@@ -1,6 +1,7 @@
 services:
   speedtest:
     build: .
+    pull_policy: build # rebuild on every deploy, so file changes are picked up
     image: speedtest-average
     container_name: speedtest
     init: true

@@ -9,6 +9,8 @@ RUN url="https://install.speedtest.net/app/cli/ookla-speedtest-${SPEEDTEST_VERSI
 
 WORKDIR /app
 COPY app.py index.html ./
+# NAS shares often save files as owner-only; let the non-root user below read them
+RUN chmod 644 app.py index.html
 
 # The CLI stores its licence acceptance in $HOME
 ENV HOME=/tmp
