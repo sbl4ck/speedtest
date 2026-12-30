@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internet speed test</title>
+<style>
+  :root { color-scheme: light dark; --muted: light-dark(#5c6570, #9aa4af); --line: light-dark(#d9dee3, #333b43); --accent: light-dark(#0b6b4f, #4fc79d); }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 760px; margin: 0 auto; padding: 32px 16px; background: light-dark(#fff, #15191d); color: light-dark(#1a1f24, #e8ecef); }
+  header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  h1 { font-size: 22px; margin: 0; }
+  button { font: inherit; font-weight: 600; padding: 8px 18px; border: 0; border-radius: 6px; background: var(--accent); color: light-dark(#fff, #10231c); cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #state { color: var(--muted); margin: 8px 0 24px; }
+  dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 20px; margin: 0 0 32px; }
+  dt, th { color: var(--muted); font-size: 14px; font-weight: 500; }
+  dd { margin: 0; font-size: 34px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  dd small { font-size: 15px; font-weight: 400; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+  td.error { white-space: normal; color: light-dark(#b3261e, #ff9a90); }
+</style>
+</head>
+<body>
+<header><h1>Internet speed test</h1><button id="run" disabled>Run tests</button></header>
+<p id="state" role="status">Loading…</p>
+<dl>
+  <div><dt>Average download</dt><dd><span id="download">–</span> <small>Mbps</small></dd></div>
+  <div><dt>Average upload</dt><dd><span id="upload">–</span> <small>Mbps</small></dd></div>
+  <div><dt>Average ping</dt><dd><span id="ping">–</span> <small>ms</small></dd></div>
+  <div><dt>Average jitter</dt><dd><span id="jitter">–</span> <small>ms</small></dd></div>
+</dl>
+<div class="scroll"><table>
+  <thead><tr><th>Test</th><th>Download</th><th>Upload</th><th>Ping</th><th>Jitter</th><th>Server</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<script>
+const $ = id => document.getElementById(id);
+const metrics = ["download", "upload", "ping", "jitter"];
+
+function row(result, i) {
+  const tr = document.createElement("tr");
+  const cell = text => { const td = tr.insertCell(); td.textContent = text; return td; };
+  cell(i + 1);
+  if (result.error) {
+    const td = cell("Failed: " + result.error);
+    td.colSpan = 5;
+    td.className = "error";
+  } else {
+    metrics.forEach(m => cell(result[m].toFixed(1)));
+    cell(result.server);
+  }
+  return tr;
+}
+
+function describe(s) {
+  const good = s.results.filter(r => !r.error).length;
+  if (s.running) return `Running test ${Math.min(s.results.length + 1, s.runs)} of ${s.runs}. The average updates as tests finish.`;
+  if (!s.finished) return "No tests run yet.";
+  return `Average of ${good} of ${s.runs} tests, finished ${new Date(s.finished * 1000).toLocaleString()}.`;
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("api/status")).json();
+    $("state").textContent = describe(s);
+    $("run").disabled = s.running;
+    $("run").textContent = `Run ${s.runs} tests`;
+    metrics.forEach(m => $(m).textContent = s.average ? s.average[m].toFixed(1) : "–");
+    $("rows").replaceChildren(...s.results.map(row));
+  } catch {
+    $("state").textContent = "Can't reach the container. Retrying…";
+  }
+}
+
+$("run").onclick = async () => {
+  $("run").disabled = true;
+  try { await fetch("api/run", { method: "POST", headers: { "X-Speedtest": "1" } }); } catch {}
+  refresh();
+};
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

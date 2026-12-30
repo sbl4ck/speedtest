@@ -1,0 +1,14 @@
+services:
+  speedtest:
+    build: .
+    image: speedtest-average
+    container_name: speedtest
+    init: true
+    restart: unless-stopped
+    ports:
+      - "8765:8080" # change 8765 if that port is taken on your NAS
+    environment:
+      RUNS: "10" # tests per batch
+      PAUSE_SECONDS: "5" # wait between tests
+      RUN_ON_START: "true" # "false" = only run when you press the button
+      SERVER_ID: "" # optional: always use this speedtest.net server
